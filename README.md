@@ -115,11 +115,11 @@ awslocal --endpoint-url=http://localhost:4566 s3api put-bucket-versioning --buck
 # Verify versioning status
 awslocal s3api get-bucket-versioning --bucket my-test-bucket
 
-# Verify the policy is active
-awslocal s3api get-bucket-policy --bucket my-test-bucket
-
 # Attach policy
 awslocal s3api put-bucket-policy --bucket my-test-bucket --policy file://commands/s3_data/policy.json
+
+# Verify the policy is active
+awslocal s3api get-bucket-policy --bucket my-test-bucket
 ```
 
 ## DynamoDB
@@ -156,4 +156,103 @@ awslocal dynamodb delete-item \
 
 # Stop Docker compose with DynamoDB
 ./cleanup.sh
+```
+
+## Lambda
+
+- `hanlder.py`
+
+```python
+def handler(event, context):
+    print("Recieved Event", event)
+    return {
+            "statusCode": 200,
+            "body": "Hello from Lambda in LocalStack"
+    }
+```
+
+```sh
+# Create a file
+touch handler.py
+
+# Zip the file
+zip handler.zip handler.py
+
+# Start docker-compose.yml
+docker compose up
+
+# Check if the service is available
+curl http://localhost:4566/_localstack/health
+# Check for Lambda
+curl http://localhost:4566/_localstack/health | jq ".services.lambda"
+
+# Create Lambda function
+awslocal lambda create-function --function-name MyHandlerFunction --runtime python3.11 --handler handler.handler --zip-file fileb://handler.zip --role arn:aws:iam::000000000000:role/fake-role
+
+# List Lambda functions
+awslocal lambda list-functions
+
+# Run Lambda
+awslocal lambda invoke --function MyHandlerFunction --payload '{}' lambda_py_result.json
+
+# Update Lambda
+# Make a change in handler.py
+awslocal lambda update-function-code --function-name MyHandlerFunction --zip-file fileb://handler.zip
+
+# Node Example
+zip handler_js.zip handler.js
+awslocal lambda create-function \
+    --function-name MyJSHandlerFunction \
+    --runtime nodejs22.x \
+    --handler handler_js.handler \
+    --zip-file fileb://handler_js.zip \
+    --role arn:aws:iam::000000000000:role/fake-role
+
+awslocal lambda invoke --function MyJSHandlerFunction --payload '{}' lambda_js_result.json
+
+awslocal lambda update-function-code \
+    --function-name MyJSHandlerFunction \
+    --zip-file fileb://handler_js.zip
+
+# Stop docker-compose.yml
+docker compose down
+```
+
+Create a bucket that every time you push a file it will trigger a Lambda function.
+
+- `file.json`
+
+```json
+{
+  "LambdaFunctionConfigurations": [
+    {
+      "LambdaFunctionArn": "arn:aws:lambda:us-east-1:000000000000:function:MyHandlerFunction",
+      "Events": ["s3:ObjectCreated:*"]
+    }
+  ]
+}
+```
+
+```sh
+# Create bucket
+awslocal s3 mb s3://my-lambda-bucket
+
+# Give Permissions
+awslocal lambda add-permission --function-name MyHandlerFunction --statement-id s3invoke --action lambda:InvokeFunction --principal s3.amazonaws.com --source-arn arn:aws:s3::my-lambda-bucket
+
+# Remove Permissions
+awslocal lambda remove-permission \
+    --function-name MyHandlerFunction \
+    --statement-id s3invoke
+
+# Create notification
+awslocal s3api put-bucket-notification-configuration --bucket my-lambda-bucket --notification-configuration file://commands/s3_lambda/file.json
+
+# Before uploading - check for the error: '{}'
+# if you get a json response is ok.
+# check your dockers logs
+awslocal s3api get-bucket-notification-configuration --bucket my-lambda-bucket
+
+# Upload a file
+awslocal s3 cp handler.py s3://my-lambda-bucket
 ```
