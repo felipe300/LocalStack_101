@@ -1,0 +1,6 @@
+{
+  "UserId": { "S": "001" },
+  "Username": { "S": "Felipe" },
+  "Age": { "N": "34" },
+  "Email": { "S": "fakemail@email.com" }
+}
