@@ -1,0 +1,134 @@
+# LocalStack
+
+> [!IMPORTANT]
+> [ LocalStack ](https://www.localstack.cloud/)
+
+_**LocalStack** is a cloud service emulator that allows you to run a complete **AWS environment on your own computer** (using Docker) without the need to connect to the internet or possess a real Amazon account_.
+
+- Emulator: It mimics the behavior of AWS APIs.
+- Local Execution: It runs locally on your machine, saving costs and allowing for offline development.
+- Docker-based: It uses containers for easy setup and consistency.
+
+**Advantages**
+
+- Cost Savings: You can experiment, run integration tests, and develop for AWS without spending a single cent on cloud bills.
+- Offline Development: You can code and test your cloud infrastructure on a plane, a train, or anywhere without an internet connection.
+- Instant Feedback: Deployments to LocalStack are nearly instantaneous compared to real AWS, where provisioning resources (like CloudFormation or RDS) can take minutes.
+- Ease of Testing (CI/CD): It is excellent for automated pipelines. You can spin up a fresh "mini-cloud" for every test run and tear it down immediately, ensuring a clean state every time.
+- Safety: There is zero risk of accidentally deleting production data or leaving expensive resources running (like a large EC2 instance) that could lead to a "surprise" bill.
+- Hot Reloading: For Lambda functions, you can update your code locally and see the changes reflected immediately without having to redeploy.
+
+**Disadvantages**
+
+- Not a 100% Match: LocalStack is an emulator, not a clone. Some behaviors, error messages, or edge cases in real AWS may not be perfectly replicated.
+- Service Limitations (Free vs. Pro):The Free version covers core services (S3, Lambda, DynamoDB, SQS).
+  - Many advanced services (RDS, Cognito, EKS, Athena) and features like persistence (saving your data after a restart) are locked behind the Pro/Paid version.
+- Resource Intensive: Running a full suite of AWS services inside Docker can consume a lot of RAM and CPU on your local computer.
+- IAM Accuracy: It often struggles to perfectly replicate complex IAM (Identity and Access Management) permissions. A script that works in LocalStack might fail in real AWS due to a missing permission you didn't notice.
+- Configuration Overhead: You often have to point your AWS CLI or SDKs to a specific local endpoint (e.g., `http://localhost:4566`), which requires extra configuration in your code.
+- No "Scale" Testing: You cannot test how your application handles real-world cloud limits, such as network latency, throttling, or regional outages.
+
+**Installation**
+
+```sh
+# Install Docker
+docker --version
+
+# Install AWS CLI
+> curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+> unzip awscliv2.zip
+> sudo ./aws/install
+# I you get this warning
+Found preexisting AWS CLI installation: /usr/local/aws-cli/v2/current. Please rerun install script with --update flag.
+> sudo ./aws/install --update
+
+❯ aws --version
+aws-cli/2.32.23 Python/3.13.11 Linux/6.17.4-76061704-generic exe/x86_64.pop.22
+
+# For local development with LocalStack use "AWSlocal" instead of "AWS CLI"
+# Install Python
+sudo apt install python3-pip python3-venv
+python3 --version
+
+# Install AWSlocal
+pip install awscli-local
+
+awslocal --version
+aws-cli/2.32.23 Python/3.13.11 Linux/6.17.4-76061704-generic exe/x86_64.pop.22
+```
+
+**Run**
+
+```sh
+# Go to Docker Hub and copy the run command
+> docker run --rm -it -p 4566:4566 -p 4510-4559:4510-4559 localstack/localstack
+```
+
+Instead of using a command line, use Docker compose. `- "127.0.0.1:4566:4566" # LocalStack Gateway`.
+
+- `docker-compose.yml`
+
+```yml
+services:
+  localstack:
+    container_name: "localstack-main"
+    image: localstack/localstack:latest
+    ports:
+      - "4566:4566" # LocalStack Gateway
+      - "4510-4559:4510-4559" # external services port range
+    environment:
+      - SERVICES=s3,sqs,dynamodb,lambda
+      - ENFORCE_IAM=0
+      - DEBUG=1
+      - PERSISTANCE=1
+    volumes:
+      - "${LOCALSTACK_VOLUME_DIR:-./volume}:/var/lib/localstack"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+```
+
+```sh
+# Look for your docker-compose up for LocalStack
+> docker compose up
+```
+
+## S3
+
+```sh
+
+```
+
+## DynamoDB
+
+To test DynamoDB give permissions to `./init.sh` and `./cleanup.sh`. Both bash files will run a docker compose command.
+
+`init.sh`, will create a simple table `Users` with an unique key `UserId`, and it will populate the db with a single user to make tests.
+
+`cleanup.sh`, will stop the docker container and will remove the volume, a simple cleanup.
+
+```sh
+# Make them executable
+chmod +x init.sh
+chmod +x cleanup.sh
+
+# Go to your main directory
+cd LocalStack_101
+
+# Run Docker compose with DynamoDB
+./init.sh
+
+# Check the files in the commands folder to get more information
+# Update an Item
+awslocal dynamodb update-item \
+    --table-name Users \
+    --key file://read_data.json \
+    --update-expression "SET Age = :age" \
+    --expression-attribute-values file://update_data.json
+
+# Delete an Item
+awslocal dynamodb delete-item \
+    --table-name Users \
+    --key file://read_data.json
+
+# Stop Docker compose with DynamoDB
+./cleanup.sh
+```

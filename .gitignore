@@ -1,0 +1,9 @@
+# Ignore LocalStack data
+volume/
+
+# Ignore OS-specific files
+.DS_Store
+Thumbs.db
+
+# Ignore environment variables if you create them later
+.env
