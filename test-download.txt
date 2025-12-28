@@ -1,1 +1,3 @@
-Hello from out local machine with LocalStack
+Now, this is the first line. The last one was replaced.
+
+New Line to get a version

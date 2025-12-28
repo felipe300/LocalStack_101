@@ -94,7 +94,32 @@ services:
 ## S3
 
 ```sh
+# Create bucket
+awslocal s3 mb s3://my-test-bucket
 
+# Load a file
+awslocal s3 cp commands/s3_data/test.txt s3://my-test-bucket
+
+# Download a file
+awslocal s3 cp s3://my-test-bucket/test.txt test-download.txt
+
+# Syncs your entire local s3_data folder with the bucket
+awslocal s3 sync commands/s3_data/ s3://my-test-bucket
+
+# List all buckets (the buckets have to contain something to show)
+awslocal s3 ls s3://my-test-bucket
+
+# Attach versioning
+awslocal --endpoint-url=http://localhost:4566 s3api put-bucket-versioning --bucket my-test-bucket --versioning-configuration Status=Enabled
+
+# Verify versioning status
+awslocal s3api get-bucket-versioning --bucket my-test-bucket
+
+# Verify the policy is active
+awslocal s3api get-bucket-policy --bucket my-test-bucket
+
+# Attach policy
+awslocal s3api put-bucket-policy --bucket my-test-bucket --policy file://commands/s3_data/policy.json
 ```
 
 ## DynamoDB
