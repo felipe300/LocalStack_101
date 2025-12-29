@@ -249,10 +249,72 @@ awslocal lambda remove-permission \
 awslocal s3api put-bucket-notification-configuration --bucket my-lambda-bucket --notification-configuration file://commands/s3_lambda/file.json
 
 # Before uploading - check for the error: '{}'
-# if you get a json response is ok.
+# if you get a json response is OK.
 # check your dockers logs
 awslocal s3api get-bucket-notification-configuration --bucket my-lambda-bucket
 
 # Upload a file
 awslocal s3 cp handler.py s3://my-lambda-bucket
+```
+
+## API Gateway
+
+To test API Gateway, you will be using the file `handler.js`
+
+```sh
+# Create file
+touch handler.js
+
+# zip
+zip handler_js.zip handler.js
+
+# Create lambda function
+awslocal lambda create-function --function-name MyLambdaFunction --runtime nodejs22.x --handler handler.handler --zip-file fileb://handler_js.zip --role arn:aws:iam::000000000000:role/fake-role
+
+# Create a Rest API
+# as a response you will get an 'id': 'kxqricx7mf'
+awslocal apigateway create-rest-api --name "MyLambdaAPI"
+
+# Get id from root resource '/'
+# as a response you will get 'gm5he17tbi'
+awslocal apigateway get-resources --rest-api-id kxqricx7mf --query "items[0].id" --output text
+
+# Create Get Method
+awslocal apigateway put-method --rest-api-id kxqricx7mf --resource-id gm5he17tbi --http-method GET --authorization-type NONE
+
+# Connect Lambda function with Get Method
+awslocal apigateway put-integration --rest-api-id kxqricx7mf --resource-id gm5he17tbi --http-method GET --type AWS_PROXY --integration-http-method POST --uri arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:000000000000:function:MyLambdaFunction/invocations
+
+# Give Permissions to incoke Lambda function
+awslocal lambda add-permission --function-name MyLambdaFunction --statement-id apigateway-test --action lambda:InvokeFunction --principal apigateway.amazonaws.com
+
+# Deploy of the API
+# as a response you will get: "id": "hlbtr0j4cx",
+awslocal apigateway create-deployment --rest-api-id kxqricx7mf --stage-name dev
+
+# Consume Endpoint
+# the port comes from 'docker-compose.yml'
+# Rest api id kxqricx7mf
+# Special route of LocalStack to simulate requests: _user_request_
+curl http://localhost:4566/restapis/kxqricx7mf/dev/_user_request_/
+
+# Check the response in your browser
+http://localhost:4566/restapis/kxqricx7mf/dev/_user_request_/
+```
+
+Example API Response from create an API
+
+```json
+{
+  "id": "kxqricx7mf",
+  "name": "MyLambdaAPI",
+  "createdDate": "2025-12-29T16:35:50-03:00",
+  "apiKeySource": "HEADER",
+  "endpointConfiguration": {
+    "types": ["EDGE"],
+    "ipAddressType": "ipv4"
+  },
+  "disableExecuteApiEndpoint": false,
+  "rootResourceId": "gm5he17tbi"
+}
 ```
